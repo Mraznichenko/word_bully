@@ -1,0 +1,532 @@
+const $ = id => document.getElementById(id);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const LENGTHS = [3, 4, 5, 6, 7, 8, 9];
+const BLITZ_SECONDS = 180, BLITZ_BONUS = 15, CLOCK_SECONDS = 90;
+
+// The little board on each menu card: 2 exact, 1 misplaced, 0 absent.
+const GLYPHS = { classic: ['20122'], double: ['212', '022'], quad: ['21', '02', '12', '20'], evil: ['00000'], blitz: ['22222'], chaos: ['1', '20', '012'] };
+
+// Faint tiles behind everything: [left %, top %, size in px, tilt in degrees]. Kept to the sides.
+const BACKDROP = [[2, 9, 120, -14], [15, 2, 64, 10], [11, 30, 84, 18], [-2, 46, 150, 8], [13, 58, 70, -20], [3, 76, 104, 14], [16, 88, 130, -8],
+  [90, 5, 140, 12], [81, 15, 66, -16], [94, 33, 96, -10], [84, 44, 116, 16], [95, 60, 72, 22], [83, 72, 88, -12], [91, 84, 150, 9]];
+
+const MODES = {
+  classic: {},
+  double: { boards: 2, extra: 1 },
+  quad: { boards: 4, extra: 3 },
+  evil: { extra: 2 },
+  blitz: { run: true },
+  chaos: { run: true },
+};
+
+const TWISTS = {
+  headStart: {},
+  shortFuse: { extra: -1 },
+  clock: {},
+  blackout: {},
+  tally: { extra: 3 },
+  twins: { boards: 2, extra: 1 },
+};
+
+// ---------- saved settings and stats ----------
+const load = (key, fallback) => {
+  try { return { ...fallback, ...JSON.parse(localStorage.getItem(key)) }; } catch { return fallback; }
+};
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+
+// An earlier version saved typing as switched off (in `muted`); keep only the other switches from it.
+const silent = (load('wordle.settings', {}).muted || []).filter(group => group !== 'typing');
+const settings = load('wordle.settings', { lang: 'en', mode: 'classic', length: 5, pool: 'easy', hard: false, sound: true, volume: 50, softness: 50, tune: 0, ring: 50, echo: 20, silent });
+const stats = load('wordle.stats', {});
+const history = load('wordle.history', { recent: [] });
+const text = () => TEXT[settings.lang];
+const statKey = id => settings.lang === 'en' ? id : `${settings.lang}.${id}`; // each language keeps its own
+
+// ---------- words ----------
+const DICTIONARIES = { en: WORDS, ru: WORDS_RU, uk: WORDS_UK, de: WORDS_DE };
+const MEANINGS = { en: DEFS_EN, ru: DEFS_RU, uk: DEFS_UK, de: DEFS_DE };
+const cache = {};
+function wordsFor(n) {
+  const key = settings.lang + n;
+  if (!cache[key]) {
+    const words = DICTIONARIES[settings.lang][n];
+    const easy = split(words.easy, n);
+    cache[key] = { valid: new Set(split(words.valid, n)), easy, wild: [...easy, ...split(words.wild, n)] };
+  }
+  return cache[key];
+}
+
+function newAnswer(n) {
+  let word;
+  do word = pick(wordsFor(n)[settings.pool]); while (history.recent.includes(word));
+  history.recent = [...history.recent, word].slice(-100);
+  save('wordle.history', history);
+  return word;
+}
+
+// Tiles and keys are shown in capitals, and a browser would turn ß into SS.
+const show = letters => letters.replace(/ß/g, 'ẞ');
+const upper = letters => show(letters).toUpperCase();
+
+// ---------- menu ----------
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function statLine(id) {
+  const s = stats[statKey(id)];
+  if (!s) return '';
+  return MODES[id].run ? text().bestRun(s.best) : text().record(s);
+}
+
+function setting(key, value, label) {
+  const b = el('button', '', label);
+  b.type = 'button';
+  b.dataset.key = key;
+  b.dataset.value = value;
+  b.onclick = () => { settings[key] = value; save('wordle.settings', settings); syncMenu(); };
+  return b;
+}
+
+function glyph(id) {
+  const g = el('i', 'glyph');
+  for (const marks of GLYPHS[id]) {
+    const group = el('i');
+    for (const m of marks) group.append(el('i', `m${m}`));
+    g.append(group);
+  }
+  return g;
+}
+
+function buildMenu() {
+  [...'wordle'].forEach((c, i) => $('logo').append(el('span', `tile m${[2, 1, 0, 2, 0, 1][i]}`, c)));
+  for (const id in MODES) {
+    const b = setting('mode', id, '');
+    b.className = 'mode';
+    b.append(el('b'), el('span'), el('small'), glyph(id));
+    $('modes').append(b);
+  }
+  for (const lang in TEXT) {
+    const b = setting('lang', lang, TEXT[lang].language);
+    b.lang = lang;
+    $('languages').append(b);
+  }
+  for (const n of LENGTHS) $('lengths').append(setting('length', n, n));
+  $('lengths').append(setting('length', 'random', ''));
+  $('pools').append(setting('pool', 'easy', ''), setting('pool', 'wild', ''));
+  $('hard').onchange = () => { settings.hard = $('hard').checked; save('wordle.settings', settings); };
+  $('play').onclick = startSession;
+}
+
+function syncMenu() {
+  syncSound();
+  const t = text();
+  document.documentElement.lang = settings.lang;
+  document.title = t.title;
+  $('backdrop').replaceChildren(...BACKDROP.map(([x, y, size, tilt], i) => {
+    const tile = el('span', '', show(t.backdrop[i]));
+    tile.style.cssText = `left:${x}%; top:${y}%; --size:${size}px; rotate:${tilt}deg`;
+    return tile;
+  }));
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t];
+  for (const v of ['random', 'easy', 'wild']) document.querySelector(`#options [data-value=${v}]`).textContent = t[v];
+  for (const b of document.querySelectorAll('#menu [data-key]'))
+    b.setAttribute('aria-pressed', String(settings[b.dataset.key]) === b.dataset.value);
+  for (const b of document.querySelectorAll('.mode'))
+    [...t.modes[b.dataset.value], statLine(b.dataset.value)].forEach((s, i) => { b.children[i].textContent = s; });
+  const multi = !!MODES[settings.mode].boards;
+  $('lengths').parentElement.disabled = settings.mode === 'chaos';
+  $('hard').checked = settings.hard;
+  $('hard').disabled = multi;
+  $('hardNote').textContent = multi ? t.hardOff : t.hardOn;
+}
+
+function showMenu() {
+  if (MODES[session.mode].run) record(false); // leaving a run still counts its score
+  stopClock();
+  round = null;
+  $('game').hidden = true;
+  $('menu').hidden = false;
+  syncMenu();
+}
+
+// ---------- playing ----------
+let session = null; // { mode, solved, words }
+let round = null;   // { n, boards, typed, guesses, max, twist, over, busy }
+let clock = null;   // { ends, timer }
+
+function startSession() {
+  stopClock();
+  session = { mode: settings.mode, solved: 0, words: [] };
+  buildKeyboard();
+  $('menu').hidden = true;
+  $('game').hidden = false;
+  if (session.mode === 'blitz') startClock(BLITZ_SECONDS);
+  startRound();
+}
+
+function startRound() {
+  const mode = MODES[session.mode];
+  const chaos = session.mode === 'chaos';
+  const twistId = chaos ? pick(Object.keys(TWISTS).filter(t => t !== session.lastTwist)) : null;
+  session.lastTwist = twistId;
+  const twist = TWISTS[twistId] || {};
+  const n = chaos || settings.length === 'random' ? pick(LENGTHS) : settings.length;
+  const count = twist.boards || mode.boards || 1;
+
+  round = {
+    n, twist: twistId, typed: '', guesses: [], over: false, busy: false,
+    max: BASE_GUESSES[n] + (mode.extra || 0) + (twist.extra || 0),
+    boards: Array.from({ length: count }, () => ({ answer: newAnswer(n), rows: [], solved: false })),
+    candidates: session.mode === 'evil' ? wordsFor(n)[settings.pool] : null,
+    ghost: twistId === 'headStart' ? Math.floor(Math.random() * n) : -1,
+  };
+  if (chaos) {
+    stopClock();
+    if (twistId === 'clock') startClock(CLOCK_SECONDS);
+  }
+  $('twist').hidden = !chaos;
+  if (chaos) {
+    const [name, about] = text().twists[twistId];
+    $('twist').replaceChildren(el('b', '', name), `: ${about}`);
+  }
+  document.activeElement.blur(); // a hidden button would otherwise swallow Enter
+  $('result').hidden = true;
+  $('keyboard').hidden = false;
+  $('giveUp').hidden = false;
+  $('giveUp').textContent = session.mode === 'blitz' ? text().skip : text().giveUp;
+  render();
+}
+
+function submit() {
+  const r = round;
+  if (r.over || r.busy) return;
+  const guess = r.typed;
+  if (guess.length < r.n) return reject(text().needs(r.n));
+  if (r.guesses.includes(guess)) return reject(text().tried);
+  if (!wordsFor(r.n).valid.has(guess)) return reject(text().unknown);
+  if (settings.hard && r.boards.length === 1 && r.twist !== 'tally') {
+    const missed = hardViolation(guess, r.boards[0].rows);
+    if (missed) {
+      const letter = upper(missed.letter);
+      return reject(missed.spot ? text().hardSpot(missed.spot, letter) : text().hardUse(letter, missed.count));
+    }
+  }
+
+  if (r.candidates) {
+    r.candidates = dodge(guess, r.candidates);
+    r.boards[0].answer = pick(r.candidates);
+  }
+  $('toast').classList.remove('show');
+  r.guesses.push(guess);
+  r.typed = '';
+  for (const b of r.boards) {
+    if (b.solved) continue;
+    b.rows.push({ word: guess, marks: score(guess, b.answer) });
+    b.solved = guess === b.answer;
+  }
+
+  // Hold the keyboard colours and the result until the tiles have turned over.
+  const step = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : session.mode === 'blitz' ? 40 : 90;
+  r.busy = true;
+  renderBoards(step);
+  // With several boards each tile sounds its best result. Tally must not give positions away.
+  const fresh = r.boards.filter(b => b.rows.length === r.guesses.length).map(b => b.rows.at(-1));
+  play('reveal', [...guess].map((_, i) => r.twist === 'tally' ? MISS : Math.max(...fresh.map(row => row.marks[i]))), step);
+  setTimeout(() => {
+    if (round !== r || r.over) return;
+    r.busy = false;
+    renderKeyboard();
+    if (r.boards.every(b => b.solved)) endRound(true);
+    else if (r.guesses.length >= r.max) endRound(false);
+    else if (fresh.some(row => row.word === guess && row.marks.every(m => m === HIT))) play('board');
+  }, step ? step * r.n + 320 : 0);
+}
+
+function endRound(won, reason) {
+  const r = round;
+  if (!r.over) session.words.unshift(...r.boards);
+  r.over = true;
+  r.typed = '';
+  play(won ? 'win' : 'lose');
+  session.solved += r.boards.filter(b => b.solved).length; // words, not rounds: Twins has two
+
+  if (session.mode === 'blitz' && reason !== 'time') {
+    if (won) clock.ends += BLITZ_BONUS * 1000;
+    toast(won ? text().bonus : text().itWas(upper(r.boards[0].answer)));
+    setTimeout(() => { if (round === r && clock) startRound(); }, won ? 700 : 1400);
+    renderStatus();
+    return;
+  }
+
+  const chaosGoesOn = session.mode === 'chaos' && won;
+  stopClock();
+  record(won);
+  renderStatus();
+
+  const t = text();
+  let title = won ? t.solvedIn(r.guesses.length) : reason === 'time' ? t.timeUp : t.lost;
+  if (MODES[session.mode].run && !won) title += `: ${t.runTotal(session.solved)}`;
+  const next = el('button', 'primary', chaosGoesOn ? t.next : t.again);
+  next.onclick = chaosGoesOn ? startRound : startSession;
+  const summary = el('div', 'summary'), heading = el('div'), meanings = el('dl');
+  heading.append(el('h2', '', title),
+    el('p', '', chaosGoesOn ? `${t.soFar(session.solved)} ${statLine('chaos')}` : statLine(session.mode)));
+  summary.append(heading, next);
+  for (const b of session.mode === 'blitz' ? session.words : r.boards) meanings.append(...meaning(b));
+  $('result').replaceChildren(summary, meanings);
+  $('keyboard').hidden = true;
+  $('giveUp').hidden = true;
+  $('result').hidden = false;
+  renderBoards(); // drop the unused rows and refit above the meanings
+  next.focus({ preventScroll: true });
+}
+
+function meaning({ answer, solved }) {
+  const t = text();
+  const [note, ...senses] = MEANINGS[settings.lang][answer] || ['', t.noMeaning];
+  const term = el('dt', solved ? 'solved' : 'missed'), body = el('dd');
+  const spelled = settings.lang === 'de' && note; // German nouns get their capital back
+  term.append(el('b', '', spelled || answer));
+  if (note && !spelled) term.append(el('span', '', note === 'en' ? t.inEnglish : note));
+  const link = el('a', '', t.lookUp);
+  link.href = t.dictionary + encodeURIComponent(note && note !== 'en' ? note.split(' / ')[0] : answer);
+  link.target = '_blank';
+  link.rel = 'noreferrer';
+  term.append(link);
+  for (const s of senses) body.append(el('p', '', s));
+  return [term, body];
+}
+
+function record(won) {
+  const id = statKey(session.mode);
+  if (MODES[session.mode].run) {
+    const best = stats[id] ? stats[id].best : 0;
+    stats[id] = { best: Math.max(best, session.solved) };
+  } else {
+    const s = stats[id] || (stats[id] = { played: 0, won: 0, streak: 0, best: 0 });
+    s.played++;
+    if (won) s.won++;
+    s.streak = won ? s.streak + 1 : 0;
+    s.best = Math.max(s.best, s.streak);
+  }
+  save('wordle.stats', stats);
+}
+
+// ---------- clock ----------
+function startClock(seconds) {
+  clock = { ends: Date.now() + seconds * 1000 };
+  clock.timer = setInterval(() => {
+    const left = Math.ceil((clock.ends - Date.now()) / 1000);
+    if (left > 0) {
+      if (left <= 10 && left !== clock.last) play('tick');
+      clock.last = left;
+      return renderStatus();
+    }
+    if (round.busy) return; // a guess made in time still counts
+    endRound(false, 'time');
+  }, 200);
+}
+
+function stopClock() {
+  if (clock) clearInterval(clock.timer);
+  clock = null;
+}
+
+// ---------- drawing ----------
+function render() { renderStatus(); renderBoards(); renderKeyboard(); }
+
+function renderStatus() {
+  const parts = [text().modes[session.mode][0]];
+  if (MODES[session.mode].run) parts.push(text().solvedCount(session.solved));
+  if (clock) {
+    const s = Math.max(0, Math.ceil((clock.ends - Date.now()) / 1000));
+    parts.push(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+  }
+  $('status').textContent = parts.join('  ·  ');
+}
+
+// step: when given, the newest row flips over with this delay per tile (ms).
+function renderBoards(step) {
+  const r = round;
+  const tally = r.twist === 'tally';
+  $('boards').replaceChildren(...r.boards.map((b, i) => {
+    const board = el('div', b.solved && r.boards.length > 1 && !r.over ? 'board solved' : 'board');
+    for (let y = 0; y < shownRows(); y++) {
+      const row = el('div', 'row');
+      const done = b.rows[y];
+      const current = !done && !b.solved && !r.over && y === r.guesses.length;
+      for (let x = 0; x < r.n; x++) {
+        const t = el('span', 'tile');
+        if (done) {
+          t.textContent = show(done.word[x]);
+          t.classList.add(tally ? 'typed' : `m${done.marks[x]}`);
+          if (step && y === r.guesses.length - 1) {
+            t.classList.add('flip');
+            t.style.setProperty('--i', x);
+            t.style.setProperty('--step', `${step}ms`);
+          }
+        } else if (current && r.typed[x]) {
+          t.textContent = show(r.typed[x]);
+          t.classList.add('typed');
+        } else if (current && x === r.ghost) {
+          t.textContent = show(b.answer[x]);
+          t.classList.add('ghost');
+        }
+        row.append(t);
+      }
+      if (tally) {
+        const cell = el('span', 'tally');
+        if (done) for (const [mark, cls] of [[HIT, 'h'], [NEAR, 'n']])
+          cell.append(el('span', cls, done.marks.filter(m => m === mark).length));
+        row.append(cell);
+      }
+      if (current) {
+        row.classList.add('current');
+        row.dataset.board = i;
+      }
+      board.append(row);
+    }
+    return board;
+  }));
+  fitBoards();
+}
+
+// Once a round is over only the rows that were played are drawn.
+const shownRows = () => round.over ? Math.max(round.guesses.length, 1) : round.max;
+
+// Try every column count and keep the one that allows the largest tiles.
+function fitBoards() {
+  if (!round) return;
+  const area = $('boards'), count = round.boards.length;
+  const cells = round.n + (round.twist === 'tally' ? 1.7 : 0);
+  let best = { tile: 0 };
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols);
+    const w = (area.clientWidth - 24 * (cols - 1)) / cols / cells - 4;
+    const h = (area.clientHeight - 14 * (rows - 1)) / rows / shownRows() - 4;
+    const tile = Math.floor(Math.min(w, h, 62));
+    if (tile > best.tile) best = { tile, cols };
+  }
+  area.style.setProperty('--tile', `${Math.max(best.tile, 16)}px`);
+  area.style.gridTemplateColumns = `repeat(${best.cols || 1}, max-content)`;
+}
+
+function buildKeyboard() {
+  $('keyboard').replaceChildren();
+  for (const line of text().keyboard) {
+    const row = el('div', 'keys');
+    for (const c of line) {
+      const name = { '>': 'Enter', '<': 'Backspace' }[c] || c;
+      const b = el('button', name === c ? 'key' : 'key wide', { Enter: text().enter, Backspace: text().del }[name] || show(c));
+      b.type = 'button';
+      b.dataset.k = name;
+      b.tabIndex = -1; // the real keyboard already does this job
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = () => press(name);
+      row.append(b);
+    }
+    $('keyboard').append(row);
+  }
+}
+
+function renderKeyboard() {
+  const r = round, multi = r.boards.length > 1;
+  const silent = r.twist === 'blackout' || r.twist === 'tally';
+  const known = r.boards.map(b => {
+    const best = {};
+    for (const { word, marks } of b.rows)
+      marks.forEach((m, i) => { best[word[i]] = Math.max(best[word[i]] ?? 0, m); });
+    return best;
+  });
+  for (const key of document.querySelectorAll('.key:not(.wide)')) {
+    const c = key.dataset.k;
+    key.className = 'key';
+    key.replaceChildren(show(c));
+    if (silent) continue;
+    if (!multi) {
+      if (c in known[0]) key.classList.add(`m${known[0][c]}`);
+      continue;
+    }
+    // One pip per board, in reading order. Solved boards no longer need the letter.
+    const marks = known.map((k, i) => r.boards[i].solved ? MISS : k[c]);
+    if (marks.every(m => m === MISS)) key.classList.add('m0');
+    const pips = el('span', 'pips');
+    marks.forEach(m => pips.append(el('i', m === undefined ? '' : `p${m}`)));
+    key.append(pips);
+  }
+}
+
+let toastTimer;
+function toast(message) {
+  $('toast').textContent = message;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1600);
+}
+
+function reject(message) {
+  play('reject');
+  toast(message);
+  for (const row of document.querySelectorAll('.current')) {
+    row.classList.remove('shake');
+    void row.offsetWidth; // restart the animation
+    row.classList.add('shake');
+  }
+}
+
+// ---------- input ----------
+const KEY_CODES = [...[...'QWERTYUIOP'].map(c => 'Key' + c), 'BracketLeft', 'BracketRight',
+  ...[...'ASDFGHJKL'].map(c => 'Key' + c), 'Semicolon', 'Quote',
+  ...[...'ZXCVBNM'].map(c => 'Key' + c), 'Comma', 'Period', 'Backslash', 'Minus'];
+
+// Falls back to the key's position, so any input layout can type any language.
+function letterFor(e) {
+  const { layout } = text(), c = e.key.toLowerCase();
+  if (c.length !== 1 || c === ' ') return e.key;
+  if (layout.includes(c)) return c;
+  if (c === 'ё' && settings.lang === 'ru') return 'е';
+  return layout[KEY_CODES.indexOf(e.code)] || '';
+}
+
+function press(key) {
+  if (!round || round.over) return;
+  if (key === 'Enter') return submit();
+  if (round.busy && round.guesses.length >= round.max) return;
+  const before = round.typed;
+  if (key === 'Backspace') round.typed = before.slice(0, -1);
+  else if (key.length === 1 && key !== ' ' && round.typed.length < round.n) round.typed += key;
+  else return;
+  if (round.typed !== before) play(key === 'Backspace' ? 'erase' : 'key', round.typed.length);
+  renderTyped();
+}
+
+// Redraw only the typing row, so a flip in progress is not cut short.
+function renderTyped() {
+  const r = round;
+  document.querySelectorAll('.current').forEach(row => {
+    const ghost = r.boards[row.dataset.board].answer[r.ghost];
+    [...row.querySelectorAll('.tile')].forEach((t, x) => {
+      const isGhost = !r.typed[x] && x === r.ghost;
+      t.textContent = show(r.typed[x] || (isGhost ? ghost : ''));
+      t.className = r.typed[x] ? 'tile typed' : isGhost ? 'tile ghost' : 'tile';
+    });
+  });
+}
+
+addEventListener('keydown', e => {
+  if (!round || e.metaKey || e.ctrlKey || (e.altKey && e.key.toLowerCase() !== 'ґ')) return;
+  if (e.key === 'Enter' && e.target.closest('button')) return; // let a focused button act
+  press(letterFor(e));
+});
+addEventListener('resize', fitBoards);
+$('back').onclick = showMenu;
+$('giveUp').onclick = () => { $('giveUp').blur(); if (!round.over && !round.busy) endRound(false); };
+
+buildMenu();
+buildThemePanel();
+buildSoundPanel();
+syncMenu();
