@@ -1,4 +1,4 @@
-# Word game
+# Word Bully
 
 Guess the hidden word. Several modes, words of different lengths, and four languages: English, Russian, Ukrainian and German. After each round you see what the word means.
 

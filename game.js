@@ -102,7 +102,7 @@ function glyph(id) {
 }
 
 function buildMenu() {
-  [...'wordle'].forEach((c, i) => $('logo').append(el('span', `tile m${[2, 1, 0, 2, 0, 1][i]}`, c)));
+  [...'wordbully'].forEach((c, i) => $('logo').append(el('span', `tile m${[2, 1, 0, 2, 0, 1, 2, 0, 2][i]}`, c)));
   for (const id in MODES) {
     const b = setting('mode', id, '');
     b.className = 'mode';
