@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Word Bully</title>
 <!-- Raise every ?v= when publishing, so browsers fetch the new files instead of their saved copies. -->
-<link rel="stylesheet" href="style.css?v=5">
-<script src="theme.js?v=5"></script>
+<link rel="icon" type="image/png" href="icon.png?v=6">
+<link rel="apple-touch-icon" href="icon-phone.png?v=6">
+<link rel="stylesheet" href="style.css?v=6">
+<script src="theme.js?v=6"></script>
 </head>
 <body>
 <div id="backdrop" aria-hidden="true"></div>
@@ -70,6 +72,22 @@
   <button type="button" id="rulesClose" class="primary" data-t="gotIt"></button>
 </dialog>
 
+<dialog id="invite" aria-labelledby="inviteTitle">
+  <h2 id="inviteTitle"></h2>
+  <div id="inviteText"></div>
+  <div class="bar"><button type="button" id="accept" class="primary"></button><button type="button" id="decline"></button></div>
+</dialog>
+
+<dialog id="share" aria-labelledby="shareTitle">
+  <form id="shareForm">
+    <h2 id="shareTitle" data-t="challenge"></h2>
+    <label><span data-t="nickname"></span><input type="text" id="nickname" maxlength="20" required autocomplete="nickname"></label>
+    <p data-t="copyHint"></p>
+    <textarea id="shareText" rows="4" readonly hidden></textarea>
+    <div class="bar"><button id="copyLink" class="primary"></button><button type="button" id="shareClose" data-t="done"></button></div>
+  </form>
+</dialog>
+
 <aside id="soundPanel" class="panel" aria-labelledby="soundTitle" hidden>
   <div class="bar"><h2 id="soundTitle" data-t="sound"></h2><button type="button" id="soundClose" data-t="done"></button></div>
   <div id="styles" class="presets"></div>
@@ -80,19 +98,19 @@
   <label><span data-t="echo"></span><input type="range" name="echo" min="0" max="100"></label>
 </aside>
 
-<script src="words.js?v=5"></script>
-<script src="words-ru.js?v=5"></script>
-<script src="words-uk.js?v=5"></script>
-<script src="words-de.js?v=5"></script>
-<script src="defs-en.js?v=5"></script>
-<script src="defs-ru.js?v=5"></script>
-<script src="defs-uk.js?v=5"></script>
-<script src="defs-de.js?v=5"></script>
-<script src="strings.js?v=5"></script>
-<script src="logic.js?v=5"></script>
-<script src="samples.js?v=5"></script>
-<script src="sound.js?v=5"></script>
-<script src="game.js?v=5"></script>
-<script src="critters.js?v=5"></script>
+<script src="words.js?v=6"></script>
+<script src="words-ru.js?v=6"></script>
+<script src="words-uk.js?v=6"></script>
+<script src="words-de.js?v=6"></script>
+<script src="defs-en.js?v=6"></script>
+<script src="defs-ru.js?v=6"></script>
+<script src="defs-uk.js?v=6"></script>
+<script src="defs-de.js?v=6"></script>
+<script src="strings.js?v=6"></script>
+<script src="logic.js?v=6"></script>
+<script src="samples.js?v=6"></script>
+<script src="sound.js?v=6"></script>
+<script src="game.js?v=6"></script>
+<script src="critters.js?v=6"></script>
 </body>
 </html>

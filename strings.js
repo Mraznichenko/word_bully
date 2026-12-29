@@ -30,6 +30,9 @@ const TEXT = {
     rulesEnd: w => `Use the clues to pick your next guess. Here, the hidden word was ${w}.`,
     rulesRows: 'Each empty row is one guess. Find the word before you run out of rows.',
     rulesStart: 'New to this? Start with Classic. The cards in the menu explain the other modes.',
+    challenge: 'Challenge a friend', nickname: 'Your nickname', copyLink: 'Copy link', copied: 'Copied', copyHint: 'Paste the link into your chat, and your friend can try to beat you.',
+    invites: name => `${name} challenges you`, accept: 'Accept', notNow: 'Not now', beatIt: 'Can you beat that?', badLink: 'This challenge link is broken',
+    guesses: n => `${n} ${n === 1 ? 'guess' : 'guesses'}`, notSolved: 'not solved', you: 'You', youWin: 'You win!', tie: 'It’s a tie', theyWin: name => `${name} wins`,
     play: 'Play', menu: 'Menu', giveUp: 'Give up', skip: 'Skip', enter: 'Enter', del: 'Delete',
     modes: {
       classic: ['Classic', 'One hidden word.'],
@@ -85,6 +88,9 @@ const TEXT = {
     rulesEnd: w => `Nutze die Hinweise für den nächsten Versuch. Hier war das Wort ${w}.`,
     rulesRows: 'Jede leere Zeile ist ein Versuch. Finde das Wort, bevor sie dir ausgehen.',
     rulesStart: 'Neu hier? Fang mit Klassisch an. Die Karten im Menü erklären die anderen Modi.',
+    challenge: 'Freunde herausfordern', nickname: 'Dein Spitzname', copyLink: 'Link kopieren', copied: 'Kopiert', copyHint: 'Füge den Link in euren Chat ein. Wer ihn öffnet, kann versuchen, dich zu schlagen.',
+    invites: name => `${name} fordert dich heraus`, accept: 'Annehmen', notNow: 'Nicht jetzt', beatIt: 'Schaffst du das besser?', badLink: 'Dieser Link ist beschädigt',
+    guesses: n => `${n} ${n === 1 ? 'Versuch' : 'Versuche'}`, notSolved: 'nicht gelöst', you: 'Du', youWin: 'Du gewinnst!', tie: 'Unentschieden', theyWin: name => `${name} gewinnt`,
     play: 'Spielen', menu: 'Menü', giveUp: 'Aufgeben', skip: 'Weiter', enter: 'Enter', del: 'Löschen',
     modes: {
       classic: ['Klassisch', 'Ein verstecktes Wort.'],
@@ -140,6 +146,9 @@ const TEXT = {
     rulesEnd: w => `Обирай наступне слово за підказками. Тут було сховане слово ${w}.`,
     rulesRows: 'Кожен порожній рядок — це одна спроба. Відгадай слово, поки вони не скінчилися.',
     rulesStart: 'Граєш уперше? Почни з режиму «Класика». Інші режими пояснено на картках у меню.',
+    challenge: 'Кинути виклик', nickname: 'Твій нік', copyLink: 'Копіювати посилання', copied: 'Скопійовано', copyHint: 'Встав посилання в чат, і друзі спробують тебе обіграти.',
+    invites: name => `${name} кидає тобі виклик`, accept: 'Прийняти', notNow: 'Не зараз', beatIt: 'Зможеш краще?', badLink: 'Це посилання пошкоджене',
+    guesses: n => slavic(n, 'спроба', 'спроби', 'спроб'), notSolved: 'не відгадано', you: 'Ти', youWin: 'Твоя перемога!', tie: 'Нічия', theyWin: name => `Перемагає ${name}`,
     play: 'Грати', menu: 'Меню', giveUp: 'Здатися', skip: 'Пропустити', enter: 'Ввід', del: 'Стерти',
     modes: {
       classic: ['Класика', 'Одне загадане слово.'],
@@ -195,6 +204,9 @@ const TEXT = {
     rulesEnd: w => `Выбирай следующее слово по подсказкам. Здесь было спрятано слово ${w}.`,
     rulesRows: 'Каждая пустая строка — это одна попытка. Отгадай слово, пока они не кончились.',
     rulesStart: 'Играешь впервые? Начни с режима «Классика». Остальные режимы описаны на карточках в меню.',
+    challenge: 'Бросить вызов', nickname: 'Твой ник', copyLink: 'Копировать ссылку', copied: 'Скопировано', copyHint: 'Вставь ссылку в чат, и друзья попробуют тебя обыграть.',
+    invites: name => `${name} бросает тебе вызов`, accept: 'Принять', notNow: 'Не сейчас', beatIt: 'Сможешь лучше?', badLink: 'Эта ссылка повреждена',
+    guesses: n => slavic(n, 'попытка', 'попытки', 'попыток'), notSolved: 'не отгадано', you: 'Ты', youWin: 'Твоя победа!', tie: 'Ничья', theyWin: name => `Побеждает ${name}`,
     play: 'Играть', menu: 'Меню', giveUp: 'Сдаться', skip: 'Пропустить', enter: 'Ввод', del: 'Стереть',
     modes: {
       classic: ['Классика', 'Одно загаданное слово.'],

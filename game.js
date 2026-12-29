@@ -41,6 +41,7 @@ const settings = load('wordle.settings', { lang: 'en', mode: 'classic', length: 
 const stats = load('wordle.stats', {});
 const history = load('wordle.history', { recent: [] });
 const rules = load('wordle.rules', { seen: false });
+const player = load('wordle.player', { name: '' });
 const text = () => TEXT[settings.lang];
 const statKey = id => settings.lang === 'en' ? id : `${settings.lang}.${id}`; // each language keeps its own
 
@@ -48,10 +49,10 @@ const statKey = id => settings.lang === 'en' ? id : `${settings.lang}.${id}`; //
 const DICTIONARIES = { en: WORDS, ru: WORDS_RU, uk: WORDS_UK, de: WORDS_DE };
 const MEANINGS = { en: DEFS_EN, ru: DEFS_RU, uk: DEFS_UK, de: DEFS_DE };
 const cache = {};
-function wordsFor(n) {
-  const key = settings.lang + n;
+function wordsFor(n, lang = settings.lang) {
+  const key = lang + n;
   if (!cache[key]) {
-    const words = DICTIONARIES[settings.lang][n];
+    const words = DICTIONARIES[lang][n];
     const easy = split(words.easy, n);
     cache[key] = { valid: new Set(split(words.valid, n)), easy, wild: [...easy, ...split(words.wild, n)] };
   }
@@ -120,12 +121,14 @@ function buildMenu() {
   $('lengths').append(setting('length', 'random', ''));
   $('pools').append(setting('pool', 'easy', ''), setting('pool', 'wild', ''));
   $('hard').onchange = () => { settings.hard = $('hard').checked; save('wordle.settings', settings); };
-  $('play').onclick = () => {
-    if (rules.seen || Object.keys(stats).length) startSession();
-    else showRules(startSession); // a new player reads the rules first
-  };
+  $('play').onclick = () => begin();
   $('howTo').onclick = () => showRules();
   $('rulesClose').onclick = () => $('rules').close();
+}
+
+function begin(rival) {
+  if (rules.seen || Object.keys(stats).length) startSession(rival);
+  else showRules(() => startSession(rival)); // a new player reads the rules first
 }
 
 function showRules(then) {
@@ -148,6 +151,8 @@ function showRules(then) {
   $('rules').scrollTop = 0; // focusing the button scrolls a small screen down to it
 }
 
+const noHard = mode => !!MODES[mode].boards || ['tally', 'liar'].includes(mode);
+
 function syncMenu() {
   syncSound();
   const t = text();
@@ -165,11 +170,10 @@ function syncMenu() {
     b.setAttribute('aria-pressed', String(settings[b.dataset.key]) === b.dataset.value);
   for (const b of document.querySelectorAll('.mode'))
     [...t.modes[b.dataset.value], statLine(b.dataset.value)].forEach((s, i) => { b.children[i].textContent = s; });
-  const noHard = !!MODES[settings.mode].boards || ['tally', 'liar'].includes(settings.mode);
   $('lengths').parentElement.disabled = settings.mode === 'chaos';
   $('hard').checked = settings.hard;
-  $('hard').disabled = noHard;
-  $('hardNote').textContent = noHard ? t.hardOff : t.hardOn;
+  $('hard').disabled = noHard(settings.mode);
+  $('hardNote').textContent = noHard(settings.mode) ? t.hardOff : t.hardOn;
 }
 
 function showMenu() {
@@ -182,13 +186,14 @@ function showMenu() {
 }
 
 // ---------- playing ----------
-let session = null; // { mode, solved, words }
+let session = null; // { mode, solved, words, rival, score }
 let round = null;   // { n, boards, typed, guesses, max, twist, tally, liar, notes, over, busy }
 let clock = null;   // { ends, timer }
 
-function startSession() {
+// rival: the challenge being answered, if any (see readChallenge)
+function startSession(rival) {
   stopClock();
-  session = { mode: settings.mode, solved: 0, words: [] };
+  session = { mode: settings.mode, solved: 0, words: [], rival };
   buildKeyboard();
   $('menu').hidden = true;
   $('game').hidden = false;
@@ -204,11 +209,12 @@ function startRound() {
   const twist = TWISTS[twistId] || {};
   const n = chaos || settings.length === 'random' ? pick(LENGTHS) : settings.length;
   const count = twist.boards || mode.boards || 1;
+  const given = session.rival?.words || [];
 
   round = {
     n, twist: twistId, tally: session.mode === 'tally' || twistId === 'tally', liar: session.mode === 'liar', notes: {}, typed: '', guesses: [], over: false, busy: false,
     max: BASE_GUESSES[n] + (mode.extra || 0) + (twist.extra || 0),
-    boards: Array.from({ length: count }, () => ({ answer: newAnswer(n), rows: [], solved: false })),
+    boards: Array.from({ length: count }, (_, i) => ({ answer: given[i] || newAnswer(n), rows: [], solved: false })),
     candidates: session.mode === 'evil' ? wordsFor(n)[settings.pool] : null,
     ghost: twistId === 'headStart' ? Math.floor(Math.random() * n) : -1,
   };
@@ -297,11 +303,21 @@ function endRound(won, reason) {
   let title = won ? t.solvedIn(r.guesses.length) : reason === 'time' ? t.timeUp : t.lost;
   if (MODES[session.mode].run && !won) title += `: ${t.runTotal(session.solved)}`;
   const next = el('button', 'primary', chaosGoesOn ? t.next : t.again);
-  next.onclick = chaosGoesOn ? startRound : startSession;
+  next.onclick = chaosGoesOn ? startRound : () => startSession();
   const summary = el('div', 'summary'), heading = el('div'), meanings = el('dl');
   heading.append(el('h2', '', title),
     el('p', '', chaosGoesOn ? `${t.soFar(session.solved)} ${statLine('chaos')}` : statLine(session.mode)));
-  summary.append(heading, next);
+  const actions = el('div', 'actions');
+  actions.append(next);
+  summary.append(heading, actions);
+  if (!chaosGoesOn) {
+    session.score = MODES[session.mode].run ? session.solved : won ? r.guesses.length : 0;
+    if (session.rival) heading.append(...verdict(session.rival));
+    const dare = el('button', '', t.challenge);
+    dare.type = 'button';
+    dare.onclick = openShare;
+    actions.append(dare);
+  }
   for (const b of session.mode === 'blitz' ? session.words : r.boards) meanings.append(...meaning(b));
   $('result').replaceChildren(summary, meanings);
   $('keyboard').hidden = true;
@@ -311,6 +327,101 @@ function endRound(won, reason) {
   renderBoards(); // drop the unused rows and refit above the meanings
   next.focus({ preventScroll: true });
 }
+
+// ---------- challenge links ----------
+// The whole challenge travels after the # of the link, so nothing is stored online.
+// score: words solved in a run; otherwise guesses used, or 0 when the word was not found.
+const SITE = 'https://mraznichenko.github.io/word_bully/';
+
+function challengeLink() {
+  const run = !!MODES[session.mode].run, sameWord = !run && session.mode !== 'evil'; // Evil has no fixed word
+  const data = [settings.lang, session.mode, run ? settings.length : round.n, settings.pool, settings.hard && !noHard(session.mode),
+    player.name, session.score, sameWord ? round.boards.map(b => b.answer) : []];
+  const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data))));
+  const page = location.protocol === 'file:' ? SITE : location.origin + location.pathname;
+  return `${page}#c=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')}`;
+}
+
+// Anyone can edit a link, so everything in it is checked. Returns null when something is off.
+function readChallenge(code) {
+  try {
+    const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const [lang, mode, length, pool, hard, sender, score, words] = JSON.parse(new TextDecoder().decode(bytes));
+    const name = sender.trim().slice(0, 20), known = Object.hasOwn(MODES, mode), run = known && MODES[mode].run;
+    const count = run || mode === 'evil' ? 0 : MODES[mode]?.boards || 1;
+    const good = known && Object.hasOwn(TEXT, lang) && ['easy', 'wild'].includes(pool) && typeof hard === 'boolean' && name &&
+      (LENGTHS.includes(length) || (run && length === 'random')) && Number.isInteger(score) && score >= 0 && score < 1000 &&
+      words.length === count && words.every(w => w.length === length && wordsFor(length, lang).valid.has(w));
+    return good ? { lang, mode, length, pool, hard, name, score, words } : null;
+  } catch { return null; }
+}
+
+const scoreText = (t, mode, score) => MODES[mode].run ? t.runTotal(score) : score ? t.guesses(score) : t.notSolved;
+
+function verdict({ mode, name, score }) {
+  const t = text(), worth = s => MODES[mode].run ? s : -(s || Infinity); // more words, or fewer guesses
+  const mine = worth(session.score), theirs = worth(score);
+  return [el('p', 'verdict', mine > theirs ? t.youWin : mine < theirs ? t.theyWin(name) : t.tie),
+    el('p', '', `${name}: ${scoreText(t, mode, score)} · ${t.you}: ${scoreText(t, mode, session.score)}`)];
+}
+
+function offerChallenge() {
+  if (!location.hash.startsWith('#c=')) return;
+  const rival = readChallenge(location.hash.slice(3));
+  window.history.replaceState(null, '', location.pathname + location.search); // a refresh should not ask again
+  const t = rival ? TEXT[rival.lang] : text();
+  $('inviteTitle').textContent = rival ? t.invites(rival.name) : t.badLink;
+  $('inviteText').replaceChildren();
+  if (rival) {
+    const about = [t.modes[rival.mode][0]];
+    if (rival.mode !== 'chaos') about.push(`${t.letters}: ${rival.length === 'random' ? t.random : rival.length}`);
+    if (rival.hard) about.push(t.hard);
+    $('inviteText').append(el('p', '', about.join(' · ')), el('p', '', t.modes[rival.mode][1]),
+      el('p', 'verdict', `${rival.name}: ${scoreText(t, rival.mode, rival.score)}`));
+  }
+  $('accept').hidden = !rival;
+  $('accept').textContent = t.accept;
+  $('decline').textContent = rival ? t.notNow : t.done;
+  $('accept').onclick = () => {
+    $('invite').close();
+    if (round) showMenu();
+    const { lang, mode, length, pool, hard } = rival;
+    Object.assign(settings, { lang, mode, length, pool, hard });
+    syncMenu();
+    begin(rival);
+  };
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  $('invite').showModal();
+}
+
+function openShare() {
+  $('nickname').value = player.name;
+  $('copyLink').textContent = text().copyLink;
+  $('shareText').hidden = true;
+  $('share').showModal();
+}
+
+$('shareForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('nickname').value.trim();
+  if (!name) return;
+  player.name = name;
+  save('wordle.player', player);
+  const t = text(), { mode, rival, score } = session;
+  const results = [...(rival ? [rival] : []), { name, score }].map(p => `${p.name}: ${scoreText(t, mode, p.score)}`);
+  const message = `Word Bully, ${t.modes[mode][0]}. ${results.join(' · ')}. ${t.beatIt}\n${challengeLink()}`;
+  try {
+    await navigator.clipboard.writeText(message);
+    $('copyLink').textContent = t.copied;
+  } catch { // some browsers refuse; let the player copy it by hand
+    $('shareText').value = message;
+    $('shareText').hidden = false;
+    $('shareText').select();
+  }
+};
+$('shareClose').onclick = () => $('share').close();
+$('decline').onclick = () => $('invite').close();
+addEventListener('hashchange', offerChallenge); // a link opened while the game is already open
 
 function meaning({ answer, solved }) {
   const t = text();
@@ -616,7 +727,7 @@ function renderTyped() {
 }
 
 addEventListener('keydown', e => {
-  if (!round || e.metaKey || e.ctrlKey || (e.altKey && e.key.toLowerCase() !== 'ґ')) return;
+  if (!round || document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || (e.altKey && e.key.toLowerCase() !== 'ґ')) return;
   if (e.key === 'Enter' && e.target.closest('button')) return; // let a focused button act
   press(letterFor(e));
 });
@@ -628,3 +739,4 @@ buildMenu();
 buildThemePanel();
 buildSoundPanel();
 syncMenu();
+offerChallenge();
