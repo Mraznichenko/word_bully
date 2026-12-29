@@ -1,10 +1,10 @@
 const $ = id => document.getElementById(id);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const LENGTHS = [3, 4, 5, 6, 7, 8, 9];
-const BLITZ_SECONDS = 180, BLITZ_BONUS = 15, CLOCK_SECONDS = 90;
+const BLITZ_SECONDS = 180, BLITZ_BONUS = 15;
 
 // The little board on each menu card: 2 exact, 1 misplaced, 0 absent.
-const GLYPHS = { classic: ['20122'], double: ['212', '022'], quad: ['21', '02', '12', '20'], evil: ['00000'], blitz: ['22222'], chaos: ['1', '20', '012'] };
+const GLYPHS = { classic: ['20122'], double: ['212', '022'], quad: ['21', '02', '12', '20'], evil: ['00000'], tally: ['22', '1'], blitz: ['22222'], chaos: ['1', '20', '012'] };
 
 // Faint tiles behind everything: [left %, top %, size in px, tilt in degrees]. Kept to the sides.
 const BACKDROP = [[2, 9, 120, -14], [15, 2, 64, 10], [11, 30, 84, 18], [-2, 46, 150, 8], [13, 58, 70, -20], [3, 76, 104, 14], [16, 88, 130, -8],
@@ -15,6 +15,7 @@ const MODES = {
   double: { boards: 2, extra: 1 },
   quad: { boards: 4, extra: 3 },
   evil: { extra: 2 },
+  tally: { extra: 3 },
   blitz: { run: true },
   chaos: { run: true },
 };
@@ -22,7 +23,6 @@ const MODES = {
 const TWISTS = {
   headStart: {},
   shortFuse: { extra: -1 },
-  clock: {},
   blackout: {},
   tally: { extra: 3 },
   twins: { boards: 2, extra: 1 },
@@ -36,7 +36,7 @@ const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(va
 
 // An earlier version saved typing as switched off (in `muted`); keep only the other switches from it.
 const silent = (load('wordle.settings', {}).muted || []).filter(group => group !== 'typing');
-const settings = load('wordle.settings', { lang: 'en', mode: 'classic', length: 5, pool: 'easy', hard: false, sound: true, volume: 50, softness: 50, tune: 0, ring: 50, echo: 20, silent });
+const settings = load('wordle.settings', { lang: 'en', mode: 'classic', length: 5, pool: 'easy', hard: false, sound: true, volume: 50, softness: 50, tune: 0, ring: 50, echo: 20, marking: false, silent });
 const stats = load('wordle.stats', {});
 const history = load('wordle.history', { recent: [] });
 const rules = load('wordle.rules', { seen: false });
@@ -164,11 +164,11 @@ function syncMenu() {
     b.setAttribute('aria-pressed', String(settings[b.dataset.key]) === b.dataset.value);
   for (const b of document.querySelectorAll('.mode'))
     [...t.modes[b.dataset.value], statLine(b.dataset.value)].forEach((s, i) => { b.children[i].textContent = s; });
-  const multi = !!MODES[settings.mode].boards;
+  const noHard = !!MODES[settings.mode].boards || settings.mode === 'tally';
   $('lengths').parentElement.disabled = settings.mode === 'chaos';
   $('hard').checked = settings.hard;
-  $('hard').disabled = multi;
-  $('hardNote').textContent = multi ? t.hardOff : t.hardOn;
+  $('hard').disabled = noHard;
+  $('hardNote').textContent = noHard ? t.hardOff : t.hardOn;
 }
 
 function showMenu() {
@@ -182,7 +182,7 @@ function showMenu() {
 
 // ---------- playing ----------
 let session = null; // { mode, solved, words }
-let round = null;   // { n, boards, typed, guesses, max, twist, over, busy }
+let round = null;   // { n, boards, typed, guesses, max, twist, tally, notes, over, busy }
 let clock = null;   // { ends, timer }
 
 function startSession() {
@@ -205,21 +205,18 @@ function startRound() {
   const count = twist.boards || mode.boards || 1;
 
   round = {
-    n, twist: twistId, typed: '', guesses: [], over: false, busy: false,
+    n, twist: twistId, tally: session.mode === 'tally' || twistId === 'tally', notes: {}, typed: '', guesses: [], over: false, busy: false,
     max: BASE_GUESSES[n] + (mode.extra || 0) + (twist.extra || 0),
     boards: Array.from({ length: count }, () => ({ answer: newAnswer(n), rows: [], solved: false })),
     candidates: session.mode === 'evil' ? wordsFor(n)[settings.pool] : null,
     ghost: twistId === 'headStart' ? Math.floor(Math.random() * n) : -1,
   };
-  if (chaos) {
-    stopClock();
-    if (twistId === 'clock') startClock(CLOCK_SECONDS);
-  }
   $('twist').hidden = !chaos;
   if (chaos) {
     const [name, about] = text().twists[twistId];
     $('twist').replaceChildren(el('b', '', name), `: ${about}`);
   }
+  renderMarker();
   document.activeElement.blur(); // a hidden button would otherwise swallow Enter
   $('result').hidden = true;
   $('keyboard').hidden = false;
@@ -235,7 +232,7 @@ function submit() {
   if (guess.length < r.n) return reject(text().needs(r.n));
   if (r.guesses.includes(guess)) return reject(text().tried);
   if (!wordsFor(r.n).valid.has(guess)) return reject(text().unknown);
-  if (settings.hard && r.boards.length === 1 && r.twist !== 'tally') {
+  if (settings.hard && r.boards.length === 1 && !r.tally) {
     const missed = hardViolation(guess, r.boards[0].rows);
     if (missed) {
       const letter = upper(missed.letter);
@@ -262,7 +259,7 @@ function submit() {
   renderBoards(step);
   // With several boards each tile sounds its best result. Tally must not give positions away.
   const fresh = r.boards.filter(b => b.rows.length === r.guesses.length).map(b => b.rows.at(-1));
-  play('reveal', [...guess].map((_, i) => r.twist === 'tally' ? MISS : Math.max(...fresh.map(row => row.marks[i]))), step);
+  play('reveal', [...guess].map((_, i) => r.tally ? MISS : Math.max(...fresh.map(row => row.marks[i]))), step);
   setTimeout(() => {
     if (round !== r || r.over) return;
     r.busy = false;
@@ -307,6 +304,7 @@ function endRound(won, reason) {
   $('result').replaceChildren(summary, meanings);
   $('keyboard').hidden = true;
   $('giveUp').hidden = true;
+  $('marker').hidden = true;
   $('result').hidden = false;
   renderBoards(); // drop the unused rows and refit above the meanings
   next.focus({ preventScroll: true });
@@ -379,7 +377,6 @@ function renderStatus() {
 // step: when given, the newest row flips over with this delay per tile (ms).
 function renderBoards(step) {
   const r = round;
-  const tally = r.twist === 'tally';
   $('boards').replaceChildren(...r.boards.map((b, i) => {
     const board = el('div', b.solved && r.boards.length > 1 && !r.over ? 'board solved' : 'board');
     for (let y = 0; y < shownRows(); y++) {
@@ -390,7 +387,8 @@ function renderBoards(step) {
         const t = el('span', 'tile');
         if (done) {
           t.textContent = show(done.word[x]);
-          t.classList.add(tally ? 'typed' : `m${done.marks[x]}`);
+          t.classList.add(r.tally ? noteClass(done.word[x], x) : `m${done.marks[x]}`);
+          if (r.tally) Object.assign(t.dataset, { letter: done.word[x], spot: x });
           if (step && y === r.guesses.length - 1) {
             t.classList.add('flip');
             t.style.setProperty('--i', x);
@@ -405,7 +403,7 @@ function renderBoards(step) {
         }
         row.append(t);
       }
-      if (tally) {
+      if (r.tally) {
         const cell = el('span', 'tally');
         if (done) for (const [mark, cls] of [[HIT, 'h'], [NEAR, 'n']])
           cell.append(el('span', cls, done.marks.filter(m => m === mark).length));
@@ -429,7 +427,7 @@ const shownRows = () => round.over ? Math.max(round.guesses.length, 1) : round.m
 function fitBoards() {
   if (!round) return;
   const area = $('boards'), count = round.boards.length;
-  const cells = round.n + (round.twist === 'tally' ? 1.7 : 0);
+  const cells = round.n + (round.tally ? 1.7 : 0);
   let best = { tile: 0 };
   for (let cols = 1; cols <= count; cols++) {
     const rows = Math.ceil(count / cols);
@@ -462,9 +460,16 @@ function buildKeyboard() {
 
 function renderKeyboard() {
   const r = round, multi = r.boards.length > 1;
-  const silent = r.twist === 'blackout' || r.twist === 'tally';
   const known = r.boards.map(b => {
     const best = {};
+    if (r.tally) { // only what the player has marked
+      for (const c in r.notes) {
+        const { absent, spots } = r.notes[c], marks = Object.values(spots);
+        if (absent) best[c] = MISS;
+        else if (marks.length) best[c] = Math.max(...marks);
+      }
+      return best;
+    }
     for (const { word, marks } of b.rows)
       marks.forEach((m, i) => { best[word[i]] = Math.max(best[word[i]] ?? 0, m); });
     return best;
@@ -473,7 +478,7 @@ function renderKeyboard() {
     const c = key.dataset.k;
     key.className = 'key';
     key.replaceChildren(show(c));
-    if (silent) continue;
+    if (r.twist === 'blackout') continue;
     if (!multi) {
       if (c in known[0]) key.classList.add(`m${known[0][c]}`);
       continue;
@@ -486,6 +491,51 @@ function renderKeyboard() {
     key.append(pips);
   }
 }
+
+// ---------- coloring letters in Tally ----------
+// notes[letter] = { absent, spots: { position: NEAR or HIT } }. Absent covers every tile with that
+// letter; the spots are kept underneath, so stepping past it loses nothing.
+function noteClass(letter, spot) {
+  const note = round.notes[letter];
+  const mark = note?.absent ? MISS : note?.spots[spot];
+  return mark === undefined ? 'typed' : `m${mark}`;
+}
+
+// Each press moves on: plain, not in the word, wrong spot, right spot, plain.
+function markLetter({ letter, spot }) {
+  const note = round.notes[letter] ||= { absent: false, spots: {} };
+  if (note.absent) {
+    note.absent = false;
+    note.spots[spot] = NEAR;
+  } else if (note.spots[spot] === NEAR) note.spots[spot] = HIT;
+  else if (note.spots[spot] === HIT) delete note.spots[spot];
+  else note.absent = true;
+  for (const t of document.querySelectorAll('#boards [data-letter]'))
+    if (t.dataset.letter === letter) t.className = `tile ${noteClass(letter, t.dataset.spot)}`;
+  renderKeyboard();
+}
+
+function renderMarker() {
+  const on = settings.marking;
+  $('marker').hidden = !round.tally;
+  $('mark').setAttribute('aria-pressed', on);
+  $('marker').classList.toggle('on', on);
+  $('markHint').textContent = on ? text().markOn : text().markHint;
+  $('boards').classList.toggle('marking', round.tally && on);
+}
+
+$('mark').onclick = () => {
+  settings.marking = !settings.marking;
+  save('wordle.settings', settings);
+  $('mark').blur(); // so Enter goes back to submitting
+  renderMarker();
+  fitBoards();
+};
+$('boards').onmousedown = e => { if (round.tally) e.preventDefault(); }; // Shift + click would select text
+$('boards').onclick = e => {
+  const tile = e.target.closest('[data-letter]');
+  if (tile && !round.over && (e.shiftKey || settings.marking)) markLetter(tile.dataset);
+};
 
 let toastTimer;
 function toast(message) {

@@ -32,14 +32,14 @@ button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 #logo > :nth-child(5) { margin-left: 9px; } /* the gap between the two words */
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
-#modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+#modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 10px; }
 #modes legend { grid-column: 1 / -1; } /* some Safari versions give the heading a card's place */
 .mode { position: relative; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 50px 16px 13px;
   background: var(--card); border: 2px solid var(--line); border-radius: 14px; }
 .mode:hover { border-color: var(--soft); }
 .glyph { position: absolute; top: 16px; left: 16px; display: flex; gap: 8px; }
 .glyph > i { display: flex; gap: 3px; }
-.glyph i i { width: 20px; height: 20px; border-radius: 4px; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .2); }
+.glyph i i { width: 15px; height: 15px; border-radius: 4px; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .2); }
 .glyph .m0 { background: var(--miss); }
 .glyph .m1 { background: var(--near); border-radius: 50%; }
 .glyph .m2 { background: var(--hit); }
@@ -114,6 +114,13 @@ header .sound { padding: 5px 8px; }
 #giveUp { justify-self: end; }
 #status { margin: 0; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 #twist { margin: 8px auto 0; text-align: center; font-size: 15px; }
+#marker { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; margin-top: 8px; font-size: 14px; color: var(--soft); }
+#mark { display: flex; align-items: center; gap: 8px; padding: 5px 13px; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 8px; }
+#mark i { width: 16px; height: 16px; border-radius: 4px; background: linear-gradient(90deg, var(--miss) 33%, var(--near) 33% 66%, var(--hit) 66%); }
+#mark[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+@media (hover: none) { #marker:not(.on) #markHint { display: none; } } /* no Shift key there */
+#boards.marking [data-letter] { cursor: pointer; }
+[data-letter] { touch-action: manipulation; } /* quick taps must not zoom */
 #boards { flex: 1; min-height: 0; margin: 12px 0; display: grid; gap: 14px 24px;
   place-content: safe center; overflow: auto; }
 .board { display: grid; gap: 4px; align-content: start; }
