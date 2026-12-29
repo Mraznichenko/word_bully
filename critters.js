@@ -6,6 +6,16 @@ const between = (low, high) => low + Math.random() * (high - low);
 const blend = (a, b, t) => a + (b - a) * t;
 const wrap = t => t - Math.floor(t);
 let actors = [], step = 0; // step: seconds since the last frame
+const phone = matchMedia('(max-width: 600px)');
+const view = {}; // in the animals' own pixels: width, ground (how far down it is), and size on screen
+
+function measure() { // on a phone the ground is the top of the keyboard, or of the buttons in the menu
+  const inMenu = !$('menu').hidden, edge = inMenu ? $('play') : $('game').querySelector('footer');
+  view.size = phone.matches ? .75 : 1;
+  view.width = scene.clientWidth / view.size;
+  view.ground = (phone.matches ? edge.getBoundingClientRect().top : scene.clientHeight) / view.size;
+  scene.classList.toggle('front', phone.matches && inMenu); // the menu fills a phone, so there they pass in front
+}
 
 // ---------- drawing ----------
 function tube(points, radii) { // a soft limb: circles along a smooth curve through the points
@@ -78,7 +88,7 @@ function drawCat(c, near, far, eye) {
   const [lh, lf, rh, rf] = run > .5 ? [0, .5, .1, .6] : [0, .75, .5, .25];
 
   pen.save();
-  pen.translate(c.x, scene.clientHeight - 4 - c.y);
+  pen.translate(c.x, view.ground - 4 - c.y);
   c.facing = ease(c.facing, c.dir, 12); // turns around rather than flipping
   pen.scale(c.facing, 1);
   pen.translate(0, -30); pen.rotate(c.tilt); pen.translate(0, 30);
@@ -129,7 +139,7 @@ function drawMouse(m, near, far, eye) {
   m.time += step;
   const hop = m.speed > 20 ? Math.abs(Math.sin(m.time * 19)) : 0, kick = Math.sin(m.time * 38) * Math.min(1, m.speed / 60) * 4;
   pen.save();
-  pen.translate(m.x, scene.clientHeight - 4 - hop * 1.6);
+  pen.translate(m.x, view.ground - 4 - hop * 1.6);
   pen.scale(m.dir, 1);
   pen.fillStyle = far;
   tube([[-9, -4], [-16, -3 + Math.sin(m.time * 9)], [-23, -5 - Math.sin(m.time * 9) * 2], [-30, -4]], [1.4, 1.1, .8, .5]);
@@ -179,7 +189,7 @@ function drawFlock(f, near, far) {
 }
 
 function flock(dir, y, speed) {
-  const f = { x: dir > 0 ? -40 : scene.clientWidth + 40, y, dir, speed, climb: 0, time: Math.random(), beat: 0, draw: drawFlock,
+  const f = { x: dir > 0 ? -40 : view.width + 40, y, dir, speed, climb: 0, time: Math.random(), beat: 0, draw: drawFlock,
     birds: [[0, 0, 1], [between(42, 54), between(16, 26), .84], [between(76, 92), between(-20, -10), .74]] };
   actors.push(f);
   return f;
@@ -188,12 +198,12 @@ function flock(dir, y, speed) {
 // ---------- stories ----------
 // Each story runs one frame at a time: every yield waits for the next frame.
 const ease = (from, to, rate) => from + (to - from) * (1 - Math.exp(-rate * step));
-const outside = (a, room) => a.dir > 0 ? a.x > scene.clientWidth + room : a.x < -room;
+const outside = (a, room) => a.dir > 0 ? a.x > view.width + room : a.x < -room;
 const go = (a, speed, rate = 2.5) => { a.speed = ease(a.speed, speed, rate); a.x += a.dir * a.speed * step; };
-const seat = () => scene.clientWidth * (Math.random() < .5 ? between(.07, .13) : between(.87, .93)); // at the sides, where it can be seen
+const seat = () => Math.max(55, Math.min(view.width - 55, view.width * (Math.random() < .5 ? between(.07, .13) : between(.87, .93)))); // at the sides, where it can be seen
 
 function enterCat() {
-  const dir = Math.random() < .5 ? 1 : -1, c = newCat(dir > 0 ? -70 : scene.clientWidth + 70, dir);
+  const dir = Math.random() < .5 ? 1 : -1, c = newCat(dir > 0 ? -70 : view.width + 70, dir);
   actors.push(c);
   return c;
 }
@@ -278,11 +288,11 @@ const STORIES = {
     yield* leave(c, pace);
   },
   *birds() {
-    const f = flock(Math.random() < .5 ? 1 : -1, scene.clientHeight * between(.1, .28), between(105, 135));
+    const f = flock(Math.random() < .5 ? 1 : -1, view.ground * between(.1, .28), between(105, 135));
     while (!outside(f, 160)) { go(f, f.speed); yield; }
   },
   *birdChase() { // the birds skim low, the cat jumps, they climb away
-    const c = enterCat(), f = flock(c.dir, scene.clientHeight - 125, 215), jumpAt = scene.clientWidth * (c.dir > 0 ? .88 : .12) - c.dir * 175; // lands about 175 px further on
+    const c = enterCat(), f = flock(c.dir, view.ground - 125, 215), jumpAt = view.width * (c.dir > 0 ? .88 : .12) - c.dir * 175; // lands about 175 px further on
     const fly = () => {
       const lead = (f.x - c.x) * f.dir; // the last bird stays just out of reach
       go(f, f.climb ? 190 : c.crouch > .1 ? 45 : lead < 165 ? 270 : 165, 2);
@@ -295,7 +305,7 @@ const STORIES = {
     yield* leave(c, 50);
   },
   *mouseChase() { // the mouse is always a little quicker; the cat gives up and wanders back
-    const c = enterCat(), m = { x: c.x + c.dir * 40, dir: c.dir, speed: 0, time: 0, draw: drawMouse }, giveUp = scene.clientWidth * (c.dir > 0 ? .88 : .12);
+    const c = enterCat(), m = { x: c.x + c.dir * 40, dir: c.dir, speed: 0, time: 0, draw: drawMouse }, giveUp = view.width * (c.dir > 0 ? .88 : .12);
     actors.push(m);
     const scurry = () => go(m, (m.x - c.x) * m.dir < 130 ? 285 : 175, 5);
     while ((giveUp - 60 * c.dir - c.x) * c.dir > 0) { go(c, 215 + Math.sin(c.time * 2) * 20, 3); scurry(); yield; }
@@ -307,14 +317,17 @@ const STORIES = {
 };
 
 function draw() {
+  measure();
   const { clientWidth: w, clientHeight: h } = scene, sharp = devicePixelRatio, style = getComputedStyle(scene);
   if (scene.width !== Math.round(w * sharp) || scene.height !== Math.round(h * sharp)) { scene.width = Math.round(w * sharp); scene.height = Math.round(h * sharp); }
   pen.setTransform(sharp, 0, 0, sharp, 0, 0);
   pen.clearRect(0, 0, w, h);
+  pen.scale(view.size, view.size);
   for (const a of actors) a.draw(a, style.color, style.outlineColor, style.caretColor); // near side, far side, eyes
 }
 
 function tell(name) { // resolves when everyone has left
+  measure();
   const story = STORIES[name]();
   let last = performance.now();
   return new Promise(done => requestAnimationFrame(function frame(now) {

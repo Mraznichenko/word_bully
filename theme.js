@@ -1,10 +1,10 @@
 // Colours. The player picks four; every other shade is worked out from them.
 // Runs in <head>, before anything is drawn, so the page never flashes the wrong colours.
-const PRESETS = {
+const PRESETS = { // the first one is the default
+  forest:   { bg: '#16302a', accent: '#f0c05a', hit: '#2f9e6e', near: '#f0a03c' },
   violet:   { bg: '#f3f1f7', accent: '#5a35b8', hit: '#0b7a5c', near: '#f2b632' },
   night:    { bg: '#1a1426', accent: '#a78bfa', hit: '#14906e', near: '#f2b632' },
   sky:      { bg: '#dfeaf0', accent: '#c93a17', hit: '#17784f', near: '#ffc23c' },
-  forest:   { bg: '#16302a', accent: '#f0c05a', hit: '#2f9e6e', near: '#f0a03c' },
   graphite: { bg: '#24272b', accent: '#7cc4ff', hit: '#2b9268', near: '#f2b941' },
   burgundy: { bg: '#ecd6d8', accent: '#7e1f3b', hit: '#1f7a57', near: '#f2b941' },
 };
@@ -52,10 +52,9 @@ function palette({ bg, accent, hit, near, tiles }) {
   };
 }
 
-const prefersDark = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: dark)');
-let chosen = null; // null: violet, light or dark to match the computer
+let chosen = null; // null: the default
 
-const theme = () => chosen || { ...PRESETS[prefersDark.matches ? 'night' : 'violet'], tiles: DEFAULT_TILES };
+const theme = () => chosen || { ...PRESETS.forest, tiles: DEFAULT_TILES };
 
 function applyTheme() {
   const { dark, vars } = palette(theme());
@@ -106,7 +105,6 @@ function buildThemePanel() {
   document.getElementById('themeClose').onclick = () => { show(false); toggle.focus(); };
   document.getElementById('themeReset').onclick = () => chooseTheme(null);
   document.getElementById('play').addEventListener('click', hideThemePanel);
-  prefersDark.onchange = () => { applyTheme(); syncThemePanel(); };
   syncThemePanel();
 }
 
