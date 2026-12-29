@@ -62,13 +62,13 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .primary { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 12px; box-shadow: var(--edge);
   padding: 13px 34px; font-size: 18px; }
 
-#themeToggle, #menu .sound, .panel button { background: var(--card); border: 2px solid var(--line); border-radius: 10px; }
-#themeToggle, #menu .sound { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 13px; }
+#themeToggle, #howTo, #menu .sound, .panel button { background: var(--card); border: 2px solid var(--line); border-radius: 10px; }
+#themeToggle, #howTo, #menu .sound { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 13px; }
 #themeToggle i { width: 18px; height: 18px; border-radius: 50%;
   background: conic-gradient(var(--accent) 33%, var(--hit) 33% 66%, var(--near) 66%); }
 .bar .primary { margin-right: auto; }
 #menu > .bar { position: sticky; bottom: 14px; } /* Play stays in view on short windows */
-#menu .sound { margin-right: 8px; box-shadow: none; }
+#howTo, #menu .sound { margin-right: 8px; box-shadow: none; }
 .panel { position: fixed; z-index: 2; right: 16px; top: 16px; width: 300px; max-height: calc(100dvh - 32px); overflow: auto;
   padding: 16px; background: var(--card); border: 2px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
 .bar { display: flex; justify-content: space-between; align-items: center; }
@@ -91,6 +91,16 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 #styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #styles button { min-height: 40px; }
 @media (max-width: 480px) { #soundPanel { bottom: auto; border-radius: 14px; } }
+
+#rules { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 20px; color: var(--ink);
+  background: var(--card); border: 2px solid var(--line); border-radius: 14px; --tile: 42px; }
+#rules::backdrop { background: rgb(0 0 0 / .5); }
+#rules h2 { margin: 0; font-size: 22px; }
+#rules p { margin: 12px 0; }
+#rules ul { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 8px; --tile: 32px; }
+#rules li { display: flex; align-items: center; gap: 12px; }
+#rulesClose { width: 100%; position: sticky; bottom: 0; box-shadow: 0 12px 0 12px var(--card); } /* always in view, text passes behind */
+@media (max-width: 480px) { #menu > .bar span { display: none; } }
 
 /* Game */
 #game { height: 100dvh; display: flex; flex-direction: column; padding: 10px 12px 14px; position: relative; }

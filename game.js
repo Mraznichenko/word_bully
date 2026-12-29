@@ -39,6 +39,7 @@ const silent = (load('wordle.settings', {}).muted || []).filter(group => group !
 const settings = load('wordle.settings', { lang: 'en', mode: 'classic', length: 5, pool: 'easy', hard: false, sound: true, volume: 50, softness: 50, tune: 0, ring: 50, echo: 20, silent });
 const stats = load('wordle.stats', {});
 const history = load('wordle.history', { recent: [] });
+const rules = load('wordle.rules', { seen: false });
 const text = () => TEXT[settings.lang];
 const statKey = id => settings.lang === 'en' ? id : `${settings.lang}.${id}`; // each language keeps its own
 
@@ -118,7 +119,32 @@ function buildMenu() {
   $('lengths').append(setting('length', 'random', ''));
   $('pools').append(setting('pool', 'easy', ''), setting('pool', 'wild', ''));
   $('hard').onchange = () => { settings.hard = $('hard').checked; save('wordle.settings', settings); };
-  $('play').onclick = startSession;
+  $('play').onclick = () => {
+    if (rules.seen || Object.keys(stats).length) startSession();
+    else showRules(startSession); // a new player reads the rules first
+  };
+  $('howTo').onclick = () => showRules();
+  $('rulesClose').onclick = () => $('rules').close();
+}
+
+function showRules(then) {
+  const t = text(), [answer, guess] = t.example, marks = score(guess, answer), row = el('div', 'row'), key = el('ul');
+  const tile = i => el('span', `tile m${marks[i]}`, show(guess[i]));
+  row.append(...marks.map((_, i) => tile(i)));
+  for (const m of [HIT, NEAR, MISS]) {
+    const line = el('li'), i = marks.indexOf(m);
+    line.append(tile(i), el('span', '', t.rulesMarks[m](upper(guess[i]))));
+    key.append(line);
+  }
+  $('rulesText').replaceChildren(el('p', '', t.rulesGoal), el('p', '', t.rulesGuess(upper(guess))), row, key,
+    el('p', '', t.rulesEnd(upper(answer))), el('p', '', t.rulesRows), el('p', '', t.rulesStart));
+  $('rules').onclose = () => {
+    rules.seen = true;
+    save('wordle.rules', rules);
+    then?.();
+  };
+  $('rules').showModal();
+  $('rules').scrollTop = 0; // focusing the button scrolls a small screen down to it
 }
 
 function syncMenu() {
@@ -126,6 +152,7 @@ function syncMenu() {
   const t = text();
   document.documentElement.lang = settings.lang;
   document.title = t.title;
+  $('themeToggle').setAttribute('aria-label', t.colors);
   $('backdrop').replaceChildren(...BACKDROP.map(([x, y, size, tilt], i) => {
     const tile = el('span', '', show(t.backdrop[i]));
     tile.style.cssText = `left:${x}%; top:${y}%; --size:${size}px; rotate:${tilt}deg`;

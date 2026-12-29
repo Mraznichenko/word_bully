@@ -21,6 +21,13 @@ const TEXT = {
     colors: 'Colors', done: 'Done', colorBg: 'Background', colorAccent: 'Buttons', colorHit: 'Right spot', colorNear: 'Wrong spot',
     colorTiles: 'Background letters', colorReset: 'Back to default',
     violet: 'Violet', night: 'Night', sky: 'Sky', forest: 'Forest', graphite: 'Graphite', burgundy: 'Burgundy',
+    howTo: 'How to play', gotIt: 'Got it', example: ['candy', 'crane'], // the example's hidden word and the guess
+    rulesGoal: 'Find the hidden word. Type any real word with the right number of letters and press Enter.',
+    rulesGuess: w => `Every guess gives you clues. Say you try ${w}:`,
+    rulesMarks: [c => `${c} is not in the word.`, c => `${c} is in the word, but in a different spot.`, c => `${c} is in the word, and in the right spot.`],
+    rulesEnd: w => `Use the clues to pick your next guess. Here, the hidden word was ${w}.`,
+    rulesRows: 'Each empty row is one guess. Find the word before you run out of rows.',
+    rulesStart: 'New to this? Start with Classic. The cards in the menu explain the other modes.',
     play: 'Play', menu: 'Menu', giveUp: 'Give up', skip: 'Skip', enter: 'Enter', del: 'Delete',
     modes: {
       classic: ['Classic', 'One hidden word.'],
@@ -66,6 +73,13 @@ const TEXT = {
     colors: 'Farben', done: 'Fertig', colorBg: 'Hintergrund', colorAccent: 'Knöpfe', colorHit: 'Richtige Stelle', colorNear: 'Falsche Stelle',
     colorTiles: 'Buchstaben im Hintergrund', colorReset: 'Zurücksetzen',
     violet: 'Violett', night: 'Nacht', sky: 'Himmel', forest: 'Wald', graphite: 'Graphit', burgundy: 'Burgund',
+    howTo: 'So geht’s', gotIt: 'Alles klar', example: ['blume', 'brief'], // the example's hidden word and the guess
+    rulesGoal: 'Finde das versteckte Wort. Tippe ein echtes Wort mit der richtigen Anzahl Buchstaben und drücke Enter.',
+    rulesGuess: w => `Jeder Versuch gibt dir Hinweise. Angenommen, du probierst ${w}:`,
+    rulesMarks: [c => `${c} kommt im Wort nicht vor.`, c => `${c} kommt im Wort vor, aber an einer anderen Stelle.`, c => `${c} kommt im Wort vor und steht an der richtigen Stelle.`],
+    rulesEnd: w => `Nutze die Hinweise für den nächsten Versuch. Hier war das Wort ${w}.`,
+    rulesRows: 'Jede leere Zeile ist ein Versuch. Finde das Wort, bevor sie dir ausgehen.',
+    rulesStart: 'Neu hier? Fang mit Klassisch an. Die Karten im Menü erklären die anderen Modi.',
     play: 'Spielen', menu: 'Menü', giveUp: 'Aufgeben', skip: 'Weiter', enter: 'Enter', del: 'Löschen',
     modes: {
       classic: ['Klassisch', 'Ein verstecktes Wort.'],
@@ -111,6 +125,13 @@ const TEXT = {
     colors: 'Кольори', done: 'Готово', colorBg: 'Тло', colorAccent: 'Кнопки', colorHit: 'На своєму місці', colorNear: 'Не на своєму місці',
     colorTiles: 'Літери на тлі', colorReset: 'Повернути як було',
     violet: 'Фіалка', night: 'Ніч', sky: 'Небо', forest: 'Ліс', graphite: 'Графіт', burgundy: 'Бордо',
+    howTo: 'Як грати', gotIt: 'Зрозуміло', example: ['книга', 'камін'], // the example's hidden word and the guess
+    rulesGoal: 'Відгадай сховане слово. Набери будь-яке справжнє слово потрібної довжини й натисни «Ввід».',
+    rulesGuess: w => `Кожна спроба дає підказки. Наприклад, ти пробуєш ${w}:`,
+    rulesMarks: [c => `${c} немає в слові.`, c => `${c} є в слові, але на іншому місці.`, c => `${c} є в слові й стоїть на своєму місці.`],
+    rulesEnd: w => `Обирай наступне слово за підказками. Тут було сховане слово ${w}.`,
+    rulesRows: 'Кожен порожній рядок — це одна спроба. Відгадай слово, поки вони не скінчилися.',
+    rulesStart: 'Граєш уперше? Почни з режиму «Класика». Інші режими пояснено на картках у меню.',
     play: 'Грати', menu: 'Меню', giveUp: 'Здатися', skip: 'Пропустити', enter: 'Ввід', del: 'Стерти',
     modes: {
       classic: ['Класика', 'Одне загадане слово.'],
@@ -156,6 +177,13 @@ const TEXT = {
     colors: 'Цвета', done: 'Готово', colorBg: 'Фон', colorAccent: 'Кнопки', colorHit: 'На своём месте', colorNear: 'Не на своём месте',
     colorTiles: 'Буквы на фоне', colorReset: 'Вернуть как было',
     violet: 'Фиалка', night: 'Ночь', sky: 'Небо', forest: 'Лес', graphite: 'Графит', burgundy: 'Бордо',
+    howTo: 'Как играть', gotIt: 'Понятно', example: ['книга', 'камин'], // the example's hidden word and the guess
+    rulesGoal: 'Отгадай спрятанное слово. Набери любое настоящее слово нужной длины и нажми «Ввод».',
+    rulesGuess: w => `Каждая попытка даёт подсказки. Например, ты пробуешь ${w}:`,
+    rulesMarks: [c => `${c} нет в слове.`, c => `${c} есть в слове, но на другом месте.`, c => `${c} есть в слове и стоит на своём месте.`],
+    rulesEnd: w => `Выбирай следующее слово по подсказкам. Здесь было спрятано слово ${w}.`,
+    rulesRows: 'Каждая пустая строка — это одна попытка. Отгадай слово, пока они не кончились.',
+    rulesStart: 'Играешь впервые? Начни с режима «Классика». Остальные режимы описаны на карточках в меню.',
     play: 'Играть', menu: 'Меню', giveUp: 'Сдаться', skip: 'Пропустить', enter: 'Ввод', del: 'Стереть',
     modes: {
       classic: ['Классика', 'Одно загаданное слово.'],
