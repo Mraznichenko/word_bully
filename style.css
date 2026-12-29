@@ -18,6 +18,10 @@ button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 #backdrop span:nth-child(3n) { border-radius: 50%; }
 #backdrop span:nth-child(4n+1) { color: var(--ghost); background: none; border: 4px solid var(--ghost); }
 
+#critters { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
+  /* read by critters.js: near side, far side, eyes */
+  color: color-mix(in srgb, var(--ghost), var(--ink) 30%); outline-color: color-mix(in srgb, var(--ghost), var(--ink) 17%); caret-color: var(--bg); }
+
 /* Menu */
 #menu { max-width: 860px; margin: 0 auto; padding: clamp(16px, 2.5vh, 56px) 20px 40px; }
 #top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
@@ -159,5 +163,5 @@ footer:has(#result:not([hidden])) { max-width: 720px; }
 #result dd p { margin: 0 0 4px; }
 
 @media (prefers-reduced-motion: reduce) { .tile.flip, .shake { animation: none; } }
-@media (max-width: 480px) { .keys { gap: 3px; } .key.wide { font-size: 11px; } .pips { gap: 1px; } .pips i { width: 5px; height: 5px; } }
+@media (max-width: 480px) { .keys { gap: 3px; } .key.wide { flex: 1.9; font-size: 11px; } .pips { gap: 1px; } .pips i { width: 5px; height: 5px; } }
 @media (max-height: 620px) { .key { height: 42px; } footer { min-height: 140px; } }
