@@ -3,8 +3,8 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const LENGTHS = [3, 4, 5, 6, 7, 8, 9];
 const BLITZ_SECONDS = 180, BLITZ_BONUS = 15;
 
-// The little board on each menu card: 2 exact, 1 misplaced, 0 absent.
-const GLYPHS = { classic: ['20122'], double: ['212', '022'], quad: ['21', '02', '12', '20'], evil: ['00000'], tally: ['22', '1'], blitz: ['22222'], chaos: ['1', '20', '012'] };
+// The little board on each menu card: 2 exact, 1 misplaced, 0 absent, x crossed out.
+const GLYPHS = { classic: ['20122'], double: ['212', '022'], quad: ['21', '02', '12', '20'], evil: ['00000'], tally: ['22', '1'], liar: ['20x12'], blitz: ['22222'], chaos: ['1', '20', '012'] };
 
 // Faint tiles behind everything: [left %, top %, size in px, tilt in degrees]. Kept to the sides.
 const BACKDROP = [[2, 9, 120, -14], [15, 2, 64, 10], [11, 30, 84, 18], [-2, 46, 150, 8], [13, 58, 70, -20], [3, 76, 104, 14], [16, 88, 130, -8],
@@ -16,6 +16,7 @@ const MODES = {
   quad: { boards: 4, extra: 3 },
   evil: { extra: 2 },
   tally: { extra: 3 },
+  liar: { extra: 3 },
   blitz: { run: true },
   chaos: { run: true },
 };
@@ -164,7 +165,7 @@ function syncMenu() {
     b.setAttribute('aria-pressed', String(settings[b.dataset.key]) === b.dataset.value);
   for (const b of document.querySelectorAll('.mode'))
     [...t.modes[b.dataset.value], statLine(b.dataset.value)].forEach((s, i) => { b.children[i].textContent = s; });
-  const noHard = !!MODES[settings.mode].boards || settings.mode === 'tally';
+  const noHard = !!MODES[settings.mode].boards || ['tally', 'liar'].includes(settings.mode);
   $('lengths').parentElement.disabled = settings.mode === 'chaos';
   $('hard').checked = settings.hard;
   $('hard').disabled = noHard;
@@ -182,7 +183,7 @@ function showMenu() {
 
 // ---------- playing ----------
 let session = null; // { mode, solved, words }
-let round = null;   // { n, boards, typed, guesses, max, twist, tally, notes, over, busy }
+let round = null;   // { n, boards, typed, guesses, max, twist, tally, liar, notes, over, busy }
 let clock = null;   // { ends, timer }
 
 function startSession() {
@@ -205,7 +206,7 @@ function startRound() {
   const count = twist.boards || mode.boards || 1;
 
   round = {
-    n, twist: twistId, tally: session.mode === 'tally' || twistId === 'tally', notes: {}, typed: '', guesses: [], over: false, busy: false,
+    n, twist: twistId, tally: session.mode === 'tally' || twistId === 'tally', liar: session.mode === 'liar', notes: {}, typed: '', guesses: [], over: false, busy: false,
     max: BASE_GUESSES[n] + (mode.extra || 0) + (twist.extra || 0),
     boards: Array.from({ length: count }, () => ({ answer: newAnswer(n), rows: [], solved: false })),
     candidates: session.mode === 'evil' ? wordsFor(n)[settings.pool] : null,
@@ -232,7 +233,7 @@ function submit() {
   if (guess.length < r.n) return reject(text().needs(r.n));
   if (r.guesses.includes(guess)) return reject(text().tried);
   if (!wordsFor(r.n).valid.has(guess)) return reject(text().unknown);
-  if (settings.hard && r.boards.length === 1 && !r.tally) {
+  if (settings.hard && r.boards.length === 1 && !r.tally && !r.liar) {
     const missed = hardViolation(guess, r.boards[0].rows);
     if (missed) {
       const letter = upper(missed.letter);
@@ -249,8 +250,9 @@ function submit() {
   r.typed = '';
   for (const b of r.boards) {
     if (b.solved) continue;
-    b.rows.push({ word: guess, marks: score(guess, b.answer) });
     b.solved = guess === b.answer;
+    const marks = score(guess, b.answer);
+    b.rows.push({ word: guess, ...(r.liar && !b.solved ? lie(marks) : { marks }) });
   }
 
   // Hold the keyboard colours and the result until the tiles have turned over.
@@ -304,7 +306,7 @@ function endRound(won, reason) {
   $('result').replaceChildren(summary, meanings);
   $('keyboard').hidden = true;
   $('giveUp').hidden = true;
-  $('marker').hidden = true;
+  renderMarker();
   $('result').hidden = false;
   renderBoards(); // drop the unused rows and refit above the meanings
   next.focus({ preventScroll: true });
@@ -389,6 +391,10 @@ function renderBoards(step) {
           t.textContent = show(done.word[x]);
           t.classList.add(r.tally ? noteClass(done.word[x], x) : `m${done.marks[x]}`);
           if (r.tally) Object.assign(t.dataset, { letter: done.word[x], spot: x });
+          if (r.liar) {
+            Object.assign(t.dataset, { row: y, spot: x });
+            t.classList.toggle('crossed', x === (r.over ? done.lie : done.crossed)); // the real lies, once it is over
+          }
           if (step && y === r.guesses.length - 1) {
             t.classList.add('flip');
             t.style.setProperty('--i', x);
@@ -470,8 +476,8 @@ function renderKeyboard() {
       }
       return best;
     }
-    for (const { word, marks } of b.rows)
-      marks.forEach((m, i) => { best[word[i]] = Math.max(best[word[i]] ?? 0, m); });
+    for (const { word, marks, crossed } of b.rows)
+      marks.forEach((m, i) => { if (i !== crossed) best[word[i]] = Math.max(best[word[i]] ?? 0, m); });
     return best;
   });
   for (const key of document.querySelectorAll('.key:not(.wide)')) {
@@ -515,13 +521,28 @@ function markLetter({ letter, spot }) {
   renderKeyboard();
 }
 
+// ---------- crossing out lies in Liar ----------
+// One per guess, since each has one lie. The keyboard ignores what is crossed out.
+function crossOut({ row, spot }) {
+  const guess = round.boards[0].rows[row];
+  guess.crossed = guess.crossed === +spot ? undefined : +spot;
+  for (const t of document.querySelectorAll(`#boards [data-row="${row}"]`))
+    t.classList.toggle('crossed', +t.dataset.spot === guess.crossed);
+  renderKeyboard();
+}
+
+// ---------- the button for both ----------
 function renderMarker() {
-  const on = settings.marking;
-  $('marker').hidden = !round.tally;
+  const on = settings.marking, { tally, liar, over } = round, t = text();
+  const lied = liar && over && round.boards[0].rows.some(row => row.lie !== undefined);
+  $('marker').hidden = over ? !lied : !tally && !liar;
+  $('mark').hidden = over;
+  $('mark').className = liar ? 'cross' : '';
+  $('markLabel').textContent = liar ? t.cross : t.mark;
   $('mark').setAttribute('aria-pressed', on);
-  $('marker').classList.toggle('on', on);
-  $('markHint').textContent = on ? text().markOn : text().markHint;
-  $('boards').classList.toggle('marking', round.tally && on);
+  $('marker').classList.toggle('on', on || over);
+  $('markHint').textContent = over ? t.liesWere : !on ? t.markHint : liar ? t.crossOn : t.markOn;
+  $('boards').classList.toggle('marking', (tally || liar) && !over && on);
 }
 
 $('mark').onclick = () => {
@@ -531,10 +552,10 @@ $('mark').onclick = () => {
   renderMarker();
   fitBoards();
 };
-$('boards').onmousedown = e => { if (round.tally) e.preventDefault(); }; // Shift + click would select text
+$('boards').onmousedown = e => { if (round.tally || round.liar) e.preventDefault(); }; // Shift + click would select text
 $('boards').onclick = e => {
-  const tile = e.target.closest('[data-letter]');
-  if (tile && !round.over && (e.shiftKey || settings.marking)) markLetter(tile.dataset);
+  const tile = e.target.closest('[data-spot]');
+  if (tile && !round.over && (e.shiftKey || settings.marking)) (round.liar ? crossOut : markLetter)(tile.dataset);
 };
 
 let toastTimer;

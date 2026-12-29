@@ -59,5 +59,18 @@ function dodge(guess, candidates) {
   return best.words;
 }
 
+// Liar mode: one mark, picked at random, becomes a false one.
+// Never all exact, because that would look like a win.
+function lie(marks) {
+  const random = n => Math.floor(Math.random() * n);
+  let shown, spot;
+  do {
+    shown = [...marks];
+    spot = random(marks.length);
+    shown[spot] = (marks[spot] + 1 + random(2)) % 3;
+  } while (shown.every(m => m === HIT));
+  return { marks: shown, lie: spot };
+}
+
 if (typeof module !== 'undefined')
-  module.exports = { HIT, NEAR, MISS, BASE_GUESSES, split, score, hardViolation, dodge };
+  module.exports = { HIT, NEAR, MISS, BASE_GUESSES, split, score, hardViolation, dodge, lie };
