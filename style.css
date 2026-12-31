@@ -50,19 +50,23 @@ legend { padding: 0 0 8px; min-height: calc(1.4em + 8px); /* Safari keeps the he
 .mode small { margin-top: auto; padding-top: 8px; font-size: 13px; }
 .mode small:empty { display: none; }
 #menu [aria-pressed=true], .panel [aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-#options { display: flex; flex-wrap: wrap; gap: 22px 36px; margin: 14px 0 22px; padding: 18px;
+#options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; margin: 14px 0 22px; padding: 18px;
   background: var(--card); border-radius: 14px; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .pills button { min-width: 42px; height: 42px; padding: 0 13px; background: var(--card);
   border: 2px solid var(--line); border-radius: 10px; }
-#options fieldset:nth-child(2) { flex: 1 1 260px; } /* the note wraps instead of pushing this to its own line */
-#hardRow { flex-basis: 100%; }
-#wordNote { display: block; margin-top: 6px; font-size: 14px; color: var(--soft); }
+#options fieldset:first-child { grid-column: 1 / -1; }
+#options .pills { display: grid; grid-template-columns: 1fr 1fr; }
+#options .pills button { min-width: 0; padding: 0; }
+#options #lengths { grid-template-columns: repeat(7, 1fr) 1.8fr; }
+@media (max-width: 560px) { /* one column, Random on its own line */
+  #options { grid-template-columns: minmax(0, 1fr); }
+  #options #lengths { grid-template-columns: repeat(7, 1fr); }
+  #lengths :last-child { grid-column: 1 / -1; }
+}
+#wordNote, #hardNote { display: block; margin-top: 6px; font-size: 14px; color: var(--soft); }
 #options fieldset:disabled { opacity: .45; }
 #options fieldset:disabled button { cursor: default; }
-#hardRow { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; cursor: pointer; }
-#hardRow input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
-#hardRow small { display: block; font-weight: 500; font-size: 14px; color: var(--soft); }
 .primary { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 12px; box-shadow: var(--edge);
   padding: 13px 34px; font-size: 18px; }
 

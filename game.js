@@ -120,7 +120,7 @@ function buildMenu() {
   for (const n of LENGTHS) $('lengths').append(setting('length', n, n));
   $('lengths').append(setting('length', 'random', ''));
   $('pools').append(setting('pool', 'easy', ''), setting('pool', 'wild', ''));
-  $('hard').onchange = () => { settings.hard = $('hard').checked; save('wordle.settings', settings); };
+  $('hard').append(setting('hard', false, ''), setting('hard', true, ''));
   $('play').onclick = () => begin();
   $('howTo').onclick = () => showRules();
   $('rulesClose').onclick = () => $('rules').close();
@@ -166,13 +166,13 @@ function syncMenu() {
   }));
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t];
   for (const v of ['random', 'easy', 'wild']) document.querySelector(`#options [data-value=${v}]`).textContent = t[v];
+  [t.offSound, t.on].forEach((name, i) => { $('hard').children[i].textContent = name; });
   for (const b of document.querySelectorAll('#menu [data-key]'))
     b.setAttribute('aria-pressed', String(settings[b.dataset.key]) === b.dataset.value);
   for (const b of document.querySelectorAll('.mode'))
     [...t.modes[b.dataset.value], statLine(b.dataset.value)].forEach((s, i) => { b.children[i].textContent = s; });
   $('lengths').parentElement.disabled = settings.mode === 'chaos';
-  $('hard').checked = settings.hard;
-  $('hard').disabled = noHard(settings.mode);
+  $('hard').parentElement.disabled = noHard(settings.mode);
   $('hardNote').textContent = noHard(settings.mode) ? t.hardOff : t.hardOn;
 }
 
