@@ -633,9 +633,10 @@ function markLetter({ letter, spot }) {
 }
 
 // ---------- crossing out lies in Liar ----------
-// One per guess, since each has one lie. The keyboard ignores what is crossed out.
+// One per guess, since each has one lie, and never an absent mark, since those are true. The keyboard ignores what is crossed out.
 function crossOut({ row, spot }) {
   const guess = round.boards[0].rows[row];
+  if (guess.marks[spot] === MISS) return;
   guess.crossed = guess.crossed === +spot ? undefined : +spot;
   for (const t of document.querySelectorAll(`#boards [data-row="${row}"]`))
     t.classList.toggle('crossed', +t.dataset.spot === guess.crossed);

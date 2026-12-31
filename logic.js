@@ -59,15 +59,15 @@ function dodge(guess, candidates) {
   return best.words;
 }
 
-// Liar mode: one mark, picked at random, becomes a false one.
-// Never all exact, because that would look like a win.
+// Liar mode: one mark, picked at random, becomes a false exact or misplaced one, so an absent mark
+// can always be trusted. Never all exact, because that would look like a win.
 function lie(marks) {
   const random = n => Math.floor(Math.random() * n);
   let shown, spot;
   do {
     shown = [...marks];
     spot = random(marks.length);
-    shown[spot] = (marks[spot] + 1 + random(2)) % 3;
+    shown[spot] = marks[spot] === MISS ? 1 + random(2) : HIT + NEAR - marks[spot];
   } while (shown.every(m => m === HIT));
   return { marks: shown, lie: spot };
 }

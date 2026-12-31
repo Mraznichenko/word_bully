@@ -33,7 +33,7 @@ button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 #logo { display: flex; gap: 5px; margin: 0; --tile: clamp(26px, 8vw, 38px); }
 #logo > :nth-child(5) { margin-left: 9px; } /* the gap between the two words */
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+legend { padding: 0 0 8px; min-height: calc(1.4em + 8px); /* Safari keeps the height it had before the text was filled in */ font-weight: 700; }
 #modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 10px; }
 #modes legend { grid-column: 1 / -1; } /* some Safari versions give the heading a card's place */
 .mode { position: relative; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 50px 16px 13px;
@@ -55,6 +55,8 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .pills button { min-width: 42px; height: 42px; padding: 0 13px; background: var(--card);
   border: 2px solid var(--line); border-radius: 10px; }
+#options fieldset:nth-child(2) { flex: 1 1 260px; } /* the note wraps instead of pushing this to its own line */
+#hardRow { flex-basis: 100%; }
 #wordNote { display: block; margin-top: 6px; font-size: 14px; color: var(--soft); }
 #options fieldset:disabled { opacity: .45; }
 #options fieldset:disabled button { cursor: default; }
@@ -132,7 +134,7 @@ header .sound { padding: 5px 8px; }
 .tile.crossed::after { content: ""; position: absolute; left: -6%; right: -6%; top: calc(50% - 1.5px); height: 3px; border-radius: 2px;
   background: var(--ink); rotate: -45deg; } /* one line, so the letter stays readable */
 @media (hover: none) { #marker:not(.on) #markHint { display: none; } } /* no Shift key there */
-#boards.marking [data-spot] { cursor: pointer; }
+#boards.marking [data-spot]:not([data-row].m0) { cursor: pointer; }
 [data-spot] { touch-action: manipulation; } /* quick taps must not zoom */
 #boards { flex: 1; min-height: 0; margin: 12px 0; display: grid; gap: 14px 24px;
   place-content: safe center; overflow: auto; }
